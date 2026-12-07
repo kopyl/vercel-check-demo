@@ -1,0 +1,14 @@
+name: PR checks
+# Mirrors rs-dashboard-frontend: a GitHub Actions `build` job. Delete this job to test "Vercel as the only build check".
+on:
+  pull_request:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
