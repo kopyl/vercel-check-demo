@@ -19,6 +19,11 @@ b_url=$(jq -r '.[0].target_url // empty' <<<"$vercel")
 b_time=""
 [[ "$b_state" != pending ]] && b_time=$(jq -r '(.[0].created_at | fromdate) - (.[-1].created_at | fromdate)' <<<"$vercel")
 b_result=$(icon "$b_state"); [[ -n "$b_url" ]] && b_result="[$b_result]($b_url)"
+# Preview URL: latest successful status of Vercel's GitHub deployment for this commit (replaces Vercel's own PR comment)
+dep=$(gh api "repos/$GH_REPO/deployments?sha=$SHA&per_page=1" --jq '.[0].id // empty')
+preview=""
+[[ -n "$dep" ]] && preview=$(gh api "repos/$GH_REPO/deployments/$dep/statuses" --jq '[.[] | select(.state == "success")][0].environment_url // empty')
+[[ -n "$preview" ]] && b_result="$b_result · [Preview]($preview)"
 
 # lint / typecheck: jobs of the latest attempt of the latest PR checks run
 read -r run_id attempt < <(gh api "repos/$GH_REPO/actions/runs?head_sha=$SHA&event=pull_request&per_page=50" \
