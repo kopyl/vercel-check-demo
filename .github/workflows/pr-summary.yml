@@ -1,14 +1,14 @@
 name: PR summary
 # One PR comment with build (Vercel) + lint + typecheck, rebuilt whenever any of them changes:
-# the PR checks run starts/finishes, or Vercel posts a deployment status. Runs from the default branch's copy.
+# the PR checks run starts/finishes, or Vercel posts its `Vercel` commit status. Runs from the default branch's copy.
 on:
   workflow_run:
     workflows: [PR checks]
     types: [requested, completed]
-  deployment_status:
+  status:
 # Serialized per commit; a queued run replaces an older queued one, and every run reads the full current state.
 concurrency:
-  group: pr-summary-${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
+  group: pr-summary-${{ github.event.workflow_run.head_sha || github.event.sha }}
   cancel-in-progress: false
 permissions:
   contents: read
@@ -18,6 +18,7 @@ permissions:
   pull-requests: write
 jobs:
   summary:
+    if: github.event_name != 'status' || github.event.context == 'Vercel'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -27,5 +28,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          SHA: ${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.event.sha }}
         run: .github/scripts/pr-summary.sh
