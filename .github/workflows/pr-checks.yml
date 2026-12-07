@@ -1,5 +1,6 @@
 name: PR checks
-# Build is done by Vercel (required `Vercel` status). GitHub runs only lint and typecheck, like rs-dashboard-frontend (not required).
+# Build is done by Vercel (required `Vercel` status). GitHub runs lint and typecheck (not required).
+# Counts are published as a `counts` notice annotation, read back by pr-summary.yml.
 on:
   pull_request:
     branches: [main]
@@ -14,7 +15,15 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npm run lint
+      # Counts from "✖ 364 problems (115 errors, 249 warnings)"; no such line: clean -> 0 / 0, crash -> no counts
+      - name: ESLint
+        run: |
+          npx eslint "src/**/*.{js,ts}" | tee eslint.log
+          code=${PIPESTATUS[0]}
+          counts=$(sed -nE 's/^✖ [0-9]+ problems? \(([0-9]+) errors?, ([0-9]+) warnings?\).*/\1 \2/p' eslint.log)
+          [[ -z "$counts" && $code -eq 0 ]] && counts="0 0"
+          if [[ -n "$counts" ]]; then read -r e w <<<"$counts"; echo "::notice title=counts::$e errors, $w warnings"; fi
+          exit "$code"
   typecheck:
     runs-on: ubuntu-latest
     steps:
@@ -22,4 +31,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npm run ts:check
+      # Failed without "error TS" lines (tsc crashed) -> no count
+      - name: TypeScript
+        run: |
+          npm run ts:check 2>&1 | tee tsc.log
+          code=${PIPESTATUS[0]}
+          errors=$(grep -c 'error TS' tsc.log || true)
+          (( code == 0 || errors > 0 )) && echo "::notice title=counts::$errors errors"
+          exit "$code"
